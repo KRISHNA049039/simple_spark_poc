@@ -1,0 +1,70 @@
+# =============================================================================
+# Spark CPU-Only Docker Image (for team members without GPUs)
+# Use this if your machine doesn't have NVIDIA GPUs
+# =============================================================================
+FROM ubuntu:22.04
+
+LABEL maintainer="AI Team"
+LABEL description="Apache Spark 3.5 CPU-only for distributed computing PoC"
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# =============================================================================
+# System Dependencies
+# =============================================================================
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jdk-headless \
+    python3.10 \
+    python3-pip \
+    python3-dev \
+    wget \
+    curl \
+    tini \
+    procps \
+    net-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV PATH="${JAVA_HOME}/bin:${PATH}"
+
+# =============================================================================
+# Apache Spark
+# =============================================================================
+ENV SPARK_VERSION=3.5.1
+ENV HADOOP_VERSION=3
+ENV SPARK_HOME=/opt/spark
+ENV PATH="${SPARK_HOME}/bin:${SPARK_HOME}/sbin:${PATH}"
+ENV PYSPARK_PYTHON=python3
+
+RUN wget -q "https://archive.apache.org/dist/spark/spark-${SPARK_VERSION}/spark-${SPARK_VERSION}-bin-hadoop${HADOOP_VERSION}.tgz" \
+    && tar -xzf "spark-${SPARK_VERSION}-bin-hadoop${HADOOP_VERSION}.tgz" -C /opt/ \
+    && mv "/opt/spark-${SPARK_VERSION}-bin-hadoop${HADOOP_VERSION}" ${SPARK_HOME} \
+    && rm "spark-${SPARK_VERSION}-bin-hadoop${HADOOP_VERSION}.tgz"
+
+# =============================================================================
+# Python Dependencies (PyTorch CPU + PySpark)
+# =============================================================================
+COPY requirements-cpu.txt /tmp/requirements.txt
+RUN pip3 install --no-cache-dir --upgrade pip \
+    && pip3 install --no-cache-dir -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt
+
+# =============================================================================
+# Spark Configuration
+# =============================================================================
+COPY conf/spark-defaults-cpu.conf ${SPARK_HOME}/conf/spark-defaults.conf
+COPY conf/spark-env.sh ${SPARK_HOME}/conf/spark-env.sh
+RUN chmod +x ${SPARK_HOME}/conf/spark-env.sh
+
+# =============================================================================
+# Application Code
+# =============================================================================
+WORKDIR /app
+COPY examples/ /app/examples/
+COPY scripts/ /app/scripts/
+RUN chmod +x /app/scripts/*.sh
+
+EXPOSE 7077 8080 8081 4040 8888
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["/bin/bash"]

@@ -1,0 +1,12 @@
+# Don't copy these into the Docker image
+.git
+.gitignore
+.env
+airgapped-bundle/
+data/
+*.tar.gz
+*.tar
+__pycache__
+*.pyc
+.DS_Store
+*.log

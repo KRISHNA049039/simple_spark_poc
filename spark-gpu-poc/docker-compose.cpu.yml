@@ -1,0 +1,137 @@
+# =============================================================================
+# Spark Cluster CPU-Only - Docker Compose
+# Use this if you don't have NVIDIA GPUs available
+#
+# Usage: docker compose -f docker-compose.cpu.yml up -d
+# =============================================================================
+
+services:
+  # ===========================================================================
+  # Spark Master
+  # ===========================================================================
+  spark-master:
+    build:
+      context: .
+      dockerfile: Dockerfile.cpu-only
+    container_name: spark-master
+    hostname: spark-master
+    environment:
+      - SPARK_MODE=master
+      - SPARK_MASTER_HOST=spark-master
+      - SPARK_MASTER_PORT=7077
+      - SPARK_MASTER_WEBUI_PORT=8080
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+      - "4040:4040"
+    volumes:
+      - ./examples:/app/examples
+      - ./data:/app/data
+      - ./scripts:/app/scripts
+      - spark-logs:/opt/spark/logs
+    command: >
+      bash -c "
+        /opt/spark/sbin/start-master.sh &&
+        echo '=== Spark Master started ===' &&
+        tail -f /opt/spark/logs/spark-*-master-*.out
+      "
+    networks:
+      - spark-network
+
+  # ===========================================================================
+  # Spark Worker 1
+  # ===========================================================================
+  spark-worker-1:
+    build:
+      context: .
+      dockerfile: Dockerfile.cpu-only
+    container_name: spark-worker-1
+    hostname: spark-worker-1
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - SPARK_WORKER_CORES=4
+      - SPARK_WORKER_MEMORY=4g
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./examples:/app/examples
+      - ./data:/app/data
+      - spark-logs:/opt/spark/logs
+    depends_on:
+      - spark-master
+    command: >
+      bash -c "
+        sleep 5 &&
+        /opt/spark/sbin/start-worker.sh spark://spark-master:7077 &&
+        echo '=== Spark Worker 1 started ===' &&
+        tail -f /opt/spark/logs/spark-*-worker-*.out
+      "
+    networks:
+      - spark-network
+
+  # ===========================================================================
+  # Spark Worker 2
+  # ===========================================================================
+  spark-worker-2:
+    build:
+      context: .
+      dockerfile: Dockerfile.cpu-only
+    container_name: spark-worker-2
+    hostname: spark-worker-2
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - SPARK_WORKER_CORES=4
+      - SPARK_WORKER_MEMORY=4g
+    ports:
+      - "8082:8081"
+    volumes:
+      - ./examples:/app/examples
+      - ./data:/app/data
+      - spark-logs:/opt/spark/logs
+    depends_on:
+      - spark-master
+    command: >
+      bash -c "
+        sleep 8 &&
+        /opt/spark/sbin/start-worker.sh spark://spark-master:7077 &&
+        echo '=== Spark Worker 2 started ===' &&
+        tail -f /opt/spark/logs/spark-*-worker-*.out
+      "
+    networks:
+      - spark-network
+
+  # ===========================================================================
+  # Jupyter Notebook
+  # ===========================================================================
+  jupyter:
+    build:
+      context: .
+      dockerfile: Dockerfile.cpu-only
+    container_name: spark-jupyter
+    hostname: spark-jupyter
+    environment:
+      - SPARK_MASTER_URL=spark://spark-master:7077
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./examples:/app/examples
+      - ./data:/app/data
+    depends_on:
+      - spark-master
+      - spark-worker-1
+    command: >
+      bash -c "
+        sleep 12 &&
+        jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root --NotebookApp.token=sparkgpu
+      "
+    networks:
+      - spark-network
+
+networks:
+  spark-network:
+    driver: bridge
+
+volumes:
+  spark-logs:

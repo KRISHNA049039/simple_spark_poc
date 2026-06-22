@@ -1,0 +1,30 @@
+# =============================================================================
+# Python Dependencies (CPU-only version)
+# Pin all versions for air-gapped reproducibility
+# =============================================================================
+
+# --- PySpark ---
+pyspark==3.5.1
+
+# --- PyTorch (CPU only) ---
+torch==2.3.0+cpu
+torchvision==0.18.0+cpu
+torchaudio==2.3.0+cpu
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# --- Data Science ---
+numpy==1.26.4
+pandas==2.2.1
+pyarrow==15.0.2
+scikit-learn==1.4.2
+
+# --- Visualization ---
+matplotlib==3.8.4
+
+# --- Jupyter ---
+jupyter==1.0.0
+jupyterlab==4.1.6
+
+# --- Utilities ---
+tqdm==4.66.2
+psutil==5.9.8

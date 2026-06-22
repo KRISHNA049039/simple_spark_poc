@@ -1,0 +1,26 @@
+# Air-gapped bundle (large binary files)
+airgapped-bundle/
+
+# Data outputs
+data/*.parquet
+data/enriched_transactions/
+data/fraud_scores/
+data/model_checkpoint.pt
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# Spark logs
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/

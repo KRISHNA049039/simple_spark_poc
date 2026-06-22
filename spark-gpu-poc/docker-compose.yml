@@ -1,0 +1,177 @@
+# =============================================================================
+# Spark Cluster with GPU Support - Docker Compose
+# 
+# Architecture:
+#   - 1 Spark Master (coordinator, like PyTorch's rank 0)
+#   - 2 Spark Workers (executors, like PyTorch's other ranks)
+#   - 1 Jupyter Notebook server (for interactive exploration)
+#
+# Usage:
+#   GPU mode:  docker compose up -d
+#   CPU mode:  docker compose -f docker-compose.cpu.yml up -d
+# =============================================================================
+
+services:
+  # ===========================================================================
+  # Spark Master - The coordinator node
+  # Think of this as the "rank 0" process in PyTorch DDP
+  # ===========================================================================
+  spark-master:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spark-master
+    hostname: spark-master
+    environment:
+      - SPARK_MODE=master
+      - SPARK_MASTER_HOST=spark-master
+      - SPARK_MASTER_PORT=7077
+      - SPARK_MASTER_WEBUI_PORT=8080
+    ports:
+      - "8080:8080"   # Master Web UI (monitor your cluster here!)
+      - "7077:7077"   # Master port (workers connect here)
+      - "4040:4040"   # Application UI (see job progress)
+    volumes:
+      - ./examples:/app/examples
+      - ./data:/app/data
+      - ./scripts:/app/scripts
+      - spark-logs:/opt/spark/logs
+    command: >
+      bash -c "
+        /opt/spark/sbin/start-master.sh &&
+        echo '=== Spark Master started ===' &&
+        tail -f /opt/spark/logs/spark-*-master-*.out
+      "
+    networks:
+      - spark-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # ===========================================================================
+  # Spark Worker 1 - Execution node with GPU
+  # Like a PyTorch DDP worker on a separate GPU
+  # ===========================================================================
+  spark-worker-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spark-worker-1
+    hostname: spark-worker-1
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - SPARK_WORKER_CORES=4
+      - SPARK_WORKER_MEMORY=8g
+      - NVIDIA_VISIBLE_DEVICES=all
+    ports:
+      - "8081:8081"   # Worker 1 Web UI
+    volumes:
+      - ./examples:/app/examples
+      - ./data:/app/data
+      - spark-logs:/opt/spark/logs
+    depends_on:
+      - spark-master
+    command: >
+      bash -c "
+        sleep 5 &&
+        /opt/spark/sbin/start-worker.sh spark://spark-master:7077 &&
+        echo '=== Spark Worker 1 started ===' &&
+        tail -f /opt/spark/logs/spark-*-worker-*.out
+      "
+    networks:
+      - spark-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # ===========================================================================
+  # Spark Worker 2 - Second execution node with GPU
+  # ===========================================================================
+  spark-worker-2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spark-worker-2
+    hostname: spark-worker-2
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - SPARK_WORKER_CORES=4
+      - SPARK_WORKER_MEMORY=8g
+      - NVIDIA_VISIBLE_DEVICES=all
+    ports:
+      - "8082:8081"   # Worker 2 Web UI
+    volumes:
+      - ./examples:/app/examples
+      - ./data:/app/data
+      - spark-logs:/opt/spark/logs
+    depends_on:
+      - spark-master
+    command: >
+      bash -c "
+        sleep 8 &&
+        /opt/spark/sbin/start-worker.sh spark://spark-master:7077 &&
+        echo '=== Spark Worker 2 started ===' &&
+        tail -f /opt/spark/logs/spark-*-worker-*.out
+      "
+    networks:
+      - spark-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # ===========================================================================
+  # Jupyter Notebook - Interactive exploration environment
+  # ===========================================================================
+  jupyter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spark-jupyter
+    hostname: spark-jupyter
+    environment:
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - PYSPARK_DRIVER_PYTHON=jupyter
+      - PYSPARK_DRIVER_PYTHON_OPTS=lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root --NotebookApp.token=sparkgpu
+    ports:
+      - "8888:8888"   # Jupyter Lab
+    volumes:
+      - ./examples:/app/examples
+      - ./data:/app/data
+    depends_on:
+      - spark-master
+      - spark-worker-1
+    command: >
+      bash -c "
+        sleep 12 &&
+        jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root --NotebookApp.token=sparkgpu
+      "
+    networks:
+      - spark-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+networks:
+  spark-network:
+    driver: bridge
+
+volumes:
+  spark-logs:

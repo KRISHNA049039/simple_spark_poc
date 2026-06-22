@@ -1,0 +1,33 @@
+# =============================================================================
+# Python Dependencies (GPU version)
+# Pin all versions for air-gapped reproducibility
+# =============================================================================
+
+# --- PySpark ---
+pyspark==3.5.1
+
+# --- PyTorch (CUDA 12.1) ---
+torch==2.3.0
+torchvision==0.18.0
+torchaudio==2.3.0
+
+# --- RAPIDS cuDF (GPU-accelerated pandas) ---
+# Note: Install via conda in production; pip package available for some platforms
+# cudf-cu12==24.04
+
+# --- Data Science ---
+numpy==1.26.4
+pandas==2.2.1
+pyarrow==15.0.2
+scikit-learn==1.4.2
+
+# --- Visualization (for notebooks) ---
+matplotlib==3.8.4
+
+# --- Jupyter (optional, for interactive exploration) ---
+jupyter==1.0.0
+jupyterlab==4.1.6
+
+# --- Utilities ---
+tqdm==4.66.2
+psutil==5.9.8
